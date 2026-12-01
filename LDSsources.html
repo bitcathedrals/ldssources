@@ -1,0 +1,385 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>LDS Source Search</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: one narrow working column. Search bar on top, refinements, source checklist, live query preview docked at the bottom of the form. */
+:root {
+  --bg: #F2F5F8;
+  --surface: #FFFFFF;
+  --fg: #13202C;
+  --muted: #566574;
+  --line: #D5DDE5;
+  --accent: #1D5E8C;
+  --accent-fg: #FFFFFF;
+  --warn: #8A5200;
+  --code-bg: #E8EEF4;
+  --focus: #1D5E8C;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E161E; --surface: #16212C; --fg: #E4ECF3; --muted: #93A4B4; --line: #2A3946;
+    --accent: #6BB4E3; --accent-fg: #0A1620; --warn: #E3A74B; --code-bg: #101B25; --focus: #6BB4E3;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E161E; --surface: #16212C; --fg: #E4ECF3; --muted: #93A4B4; --line: #2A3946;
+  --accent: #6BB4E3; --accent-fg: #0A1620; --warn: #E3A74B; --code-bg: #101B25; --focus: #6BB4E3;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: 1.75rem; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+.lede { margin: 6px 0 0; color: var(--muted); max-width: 62ch; }
+h2 { font-family: var(--font-display); font-weight: 500; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+label, .lbl { font-size: 0.8rem; font-weight: 500; color: var(--muted); display: block; margin-bottom: 4px; }
+input[type="text"], input[type="date"], select {
+  width: 100%; min-width: 0; font: inherit; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px;
+}
+input::placeholder { color: var(--muted); opacity: 0.8; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.term-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.term-row input { flex: 1 1 260px; font-size: 1.05rem; padding: 12px 12px; }
+.btn {
+  font: inherit; font-weight: 600; cursor: pointer; border-radius: 6px; padding: 11px 20px;
+  border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg);
+  text-decoration: none; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
+}
+.btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--accent); font-weight: 500; padding: 6px 12px; font-size: 0.85rem; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg label { margin: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg span {
+  display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px;
+  color: var(--fg); font-size: 0.85rem; font-weight: 500; cursor: pointer; background: var(--bg);
+}
+.seg input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.group-head .acts { display: flex; gap: 6px; }
+.sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; }
+.site { display: flex; gap: 9px; align-items: flex-start; padding: 6px 0; min-width: 0; margin: 0; color: var(--fg); font-weight: 400; font-size: 0.92rem; cursor: pointer; }
+.site input { margin-top: 4px; accent-color: var(--accent); flex: none; }
+.site .name { display: block; line-height: 1.3; }
+.site .dom { display: block; font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); overflow-wrap: anywhere; }
+.site.off { opacity: 0.45; cursor: default; }
+.sites.nested { padding-left: 22px; border-left: 2px solid var(--line); }
+.custom-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.custom-row input { flex: 1 1 200px; font-family: var(--font-mono); font-size: 0.85rem; }
+.x { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 0 4px; margin-left: auto; }
+.preview { gap: 10px; }
+.q {
+  font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.55; background: var(--code-bg);
+  border-radius: 6px; padding: 12px; overflow-wrap: anywhere; min-height: 3em; user-select: all;
+}
+.q .op { color: var(--accent); }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.note { font-size: 0.82rem; color: var(--muted); margin: 0; }
+.note.warn { color: var(--warn); }
+.status { font-size: 0.82rem; color: var(--muted); min-height: 1.2em; }
+@media (prefers-reduced-motion: no-preference) { .btn { transition: opacity .15s; } }
+</style>
+
+<main>
+  <header>
+    <h1>LDS Source Search</h1>
+    <p class="lede">Runs a Google search limited to the Church's own sites, its academic partners and the main faithful research sites. Results open on Google in a new tab.</p>
+  </header>
+
+  <form id="f" class="panel" autocomplete="off">
+    <div>
+      <label for="terms">Search terms</label>
+      <div class="term-row">
+        <input type="text" id="terms" placeholder="e.g. baptism for the dead, Alma 32, Abrahamic covenant" value="">
+        <a id="go" class="btn" target="_blank" rel="noopener noreferrer" aria-disabled="true">Search on Google</a>
+      </div>
+    </div>
+
+    <div>
+      <span class="lbl">How to match the terms</span>
+      <div class="seg" role="radiogroup" aria-label="Match mode">
+        <label><input type="radio" name="mode" value="all" checked><span>All words</span></label>
+        <label><input type="radio" name="mode" value="any"><span>Any word (OR)</span></label>
+        <label><input type="radio" name="mode" value="exact"><span>Exact phrase</span></label>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div><label for="intitle">Word in page title <span style="font-weight:400">(intitle:)</span></label><input type="text" id="intitle" placeholder="e.g. covenant"></div>
+      <div><label for="exclude">Leave out words <span style="font-weight:400">(minus sign)</span></label><input type="text" id="exclude" placeholder="e.g. temple, tithing"></div>
+      <div><label for="ftype">File type <span style="font-weight:400">(filetype:)</span></label>
+        <select id="ftype">
+          <option value="">Web pages and files</option>
+          <option value="pdf">PDF only</option>
+          <option value="doc">Word documents</option>
+          <option value="ppt">PowerPoint</option>
+        </select>
+      </div>
+      <div><label for="after">Published after <span style="font-weight:400">(after:)</span></label><input type="date" id="after"></div>
+      <div><label for="before">Published before <span style="font-weight:400">(before:)</span></label><input type="date" id="before"></div>
+    </div>
+  </form>
+
+  <section class="panel" aria-labelledby="src-h">
+    <div class="group-head">
+      <h2 id="src-h">Sites to search</h2>
+      <div class="acts">
+        <button type="button" class="btn ghost" id="all">Select all</button>
+        <button type="button" class="btn ghost" id="none">Clear</button>
+      </div>
+    </div>
+    <div id="groups" style="display:flex;flex-direction:column;gap:18px"></div>
+    <div>
+      <label for="custom">Add another site</label>
+      <div class="custom-row">
+        <input type="text" id="custom" placeholder="example.org or example.org/path" spellcheck="false">
+        <button type="button" class="btn ghost" id="addc">Add</button>
+      </div>
+      <p class="status" id="cstatus" role="status"></p>
+    </div>
+  </section>
+
+  <section class="panel preview" aria-labelledby="prev-h">
+    <h2 id="prev-h">Query sent to Google</h2>
+    <div class="q" id="q" tabindex="0" aria-live="polite"></div>
+    <p class="note warn" id="warn" hidden>Google reads only about the first 32 words of a query. Select fewer sites, or narrow to one group, so your terms are not cut off.</p>
+    <div class="actions">
+      <button type="button" class="btn ghost" id="copy">Copy query</button>
+      <span class="status" id="copied" role="status"></span>
+    </div>
+    <p class="note">Quotation marks you type in the search box are passed through as written. Date limits depend on how Google dates each page and can be loose.</p>
+  </section>
+</main>
+
+<script>
+/* BQ-START */
+function parseTerms(s) {
+  return (String(s || '').match(/"[^"]*"|\S+/g) || []).map(function (t) { return t.replace(/,+$/, ''); }).filter(Boolean);
+}
+function buildQuery(o) {
+  var parts = [];
+  var sites = (o.sites || []).map(function (s) { return 'site:' + s; });
+  if (sites.length) parts.push(sites.length > 1 ? '(' + sites.join(' OR ') + ')' : sites[0]);
+  var toks = parseTerms(o.terms);
+  if (toks.length) {
+    if (o.mode === 'any') parts.push(toks.length > 1 ? '(' + toks.join(' OR ') + ')' : toks[0]);
+    else if (o.mode === 'exact') parts.push('"' + toks.map(function (t) { return t.replace(/"/g, ''); }).join(' ') + '"');
+    else parts.push(toks.join(' '));
+  }
+  parseTerms(o.intitle).forEach(function (t) { parts.push('intitle:' + t); });
+  if (o.ftype === 'pdf') parts.push('filetype:pdf');
+  else if (o.ftype === 'doc') parts.push('(filetype:doc OR filetype:docx)');
+  else if (o.ftype === 'ppt') parts.push('(filetype:ppt OR filetype:pptx)');
+  parseTerms(o.exclude).forEach(function (t) { parts.push('-' + t.replace(/^-+/, '')); });
+  if (o.after) parts.push('after:' + o.after);
+  if (o.before) parts.push('before:' + o.before);
+  return parts.join(' ');
+}
+function wordCount(q) {
+  return q.replace(/[()]/g, ' ').split(/\s+/).filter(function (w) { return w && w !== 'OR'; }).length;
+}
+/* BQ-END */
+
+var GROUPS = [
+  { id: 'official', title: 'Official Church sites', sites: [
+    { id: 'coj', name: 'Church website, all of it', dom: 'churchofjesuschrist.org', on: true },
+    { id: 'jsp', name: 'Joseph Smith Papers', dom: 'josephsmithpapers.org', on: true }
+  ]},
+  { id: 'narrow', title: 'Or narrow to one part of the Church website', note: 'Used only while “Church website, all of it” is cleared.', sites: [
+    { id: 'scr', name: 'Scriptures', dom: 'churchofjesuschrist.org/study/scriptures', parent: 'coj' },
+    { id: 'gc', name: 'General Conference', dom: 'churchofjesuschrist.org/study/general-conference', parent: 'coj' },
+    { id: 'gt', name: 'Gospel Topics and essays', dom: 'churchofjesuschrist.org/study/manual/gospel-topics', parent: 'coj' },
+    { id: 'man', name: 'Manuals and handbooks', dom: 'churchofjesuschrist.org/study/manual', parent: 'coj' },
+    { id: 'hist', name: 'Church History', dom: 'history.churchofjesuschrist.org', parent: 'coj' },
+    { id: 'news', name: 'Newsroom', dom: 'newsroom.churchofjesuschrist.org', parent: 'coj' }
+  ]},
+  { id: 'academic', title: 'Church-affiliated academic sites', sites: [
+    { id: 'rsc', name: 'BYU Religious Studies Center', dom: 'rsc.byu.edu', on: true },
+    { id: 'bys', name: 'BYU Studies', dom: 'byustudies.byu.edu', on: true },
+    { id: 'mi', name: 'Maxwell Institute', dom: 'mi.byu.edu', on: true },
+    { id: 'sc', name: 'Scripture Central', dom: 'scripturecentral.org', on: true }
+  ]},
+  { id: 'indep', title: 'Independent research and journals', sites: [
+    { id: 'fair', name: 'FAIR', dom: 'fairlatterdaysaints.org', on: true },
+    { id: 'int', name: 'Interpreter Foundation', dom: 'interpreterfoundation.org', on: true },
+    { id: 'dia', name: 'Dialogue Journal', dom: 'dialoguejournal.com', on: true }
+  ]}
+];
+
+var KEY = 'lds-source-search-v1';
+var sel = {};      // site id -> bool
+var custom = [];   // [{dom, on}]
+var $ = function (id) { return document.getElementById(id); };
+
+GROUPS.forEach(function (g) { g.sites.forEach(function (s) { sel[s.id] = !!s.on; }); });
+
+try {
+  var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (saved) {
+    Object.keys(saved.sel || {}).forEach(function (k) { if (k in sel) sel[k] = !!saved.sel[k]; });
+    if (Array.isArray(saved.custom)) custom = saved.custom.filter(function (c) { return c && typeof c.dom === 'string'; });
+  }
+} catch (e) {}
+function persist() { try { localStorage.setItem(KEY, JSON.stringify({ sel: sel, custom: custom })); } catch (e) {} }
+
+function siteDom(id) {
+  for (var i = 0; i < GROUPS.length; i++) for (var j = 0; j < GROUPS[i].sites.length; j++) if (GROUPS[i].sites[j].id === id) return GROUPS[i].sites[j];
+  return null;
+}
+function isOff(s) { return !!(s.parent && sel[s.parent]); }
+
+function renderGroups() {
+  var root = $('groups');
+  root.textContent = '';
+  GROUPS.forEach(function (g) {
+    var box = document.createElement('div');
+    var h = document.createElement('div');
+    h.className = 'lbl'; h.style.marginBottom = '2px'; h.textContent = g.title;
+    box.appendChild(h);
+    if (g.note) { var n = document.createElement('p'); n.className = 'note'; n.textContent = g.note; box.appendChild(n); }
+    var list = document.createElement('div');
+    list.className = 'sites' + (g.id === 'narrow' ? ' nested' : '');
+    g.sites.forEach(function (s) { list.appendChild(siteRow(s.id, s.name, s.dom, sel[s.id], isOff(s), function (v) { sel[s.id] = v; })); });
+    box.appendChild(list);
+    root.appendChild(box);
+  });
+  if (custom.length) {
+    var cb = document.createElement('div');
+    var ch = document.createElement('div'); ch.className = 'lbl'; ch.style.marginBottom = '2px'; ch.textContent = 'Your added sites';
+    cb.appendChild(ch);
+    var cl = document.createElement('div'); cl.className = 'sites';
+    custom.forEach(function (c, i) {
+      var row = siteRow('c' + i, c.dom, '', c.on, false, function (v) { c.on = v; });
+      var x = document.createElement('button');
+      x.type = 'button'; x.className = 'x'; x.setAttribute('aria-label', 'Remove ' + c.dom); x.textContent = '×';
+      x.addEventListener('click', function (e) { e.preventDefault(); custom.splice(i, 1); persist(); renderGroups(); update(); });
+      row.appendChild(x);
+      cl.appendChild(row);
+    });
+    cb.appendChild(cl);
+    root.appendChild(cb);
+  }
+}
+function siteRow(id, name, dom, checked, off, onChange) {
+  var lab = document.createElement('label');
+  lab.className = 'site' + (off ? ' off' : '');
+  var cb = document.createElement('input');
+  cb.type = 'checkbox'; cb.id = 'site-' + id; cb.checked = !!checked; cb.disabled = !!off;
+  cb.addEventListener('change', function () { onChange(cb.checked); persist(); renderGroups(); update(); });
+  var t = document.createElement('span');
+  var a = document.createElement('span'); a.className = 'name'; a.textContent = name;
+  t.appendChild(a);
+  if (dom) { var b = document.createElement('span'); b.className = 'dom'; b.textContent = dom; t.appendChild(b); }
+  lab.appendChild(cb); lab.appendChild(t);
+  return lab;
+}
+
+function activeSites() {
+  var out = [];
+  GROUPS.forEach(function (g) { g.sites.forEach(function (s) { if (sel[s.id] && !isOff(s)) out.push(s.dom); }); });
+  custom.forEach(function (c) { if (c.on) out.push(c.dom); });
+  return out;
+}
+function opts() {
+  return {
+    sites: activeSites(),
+    terms: $('terms').value,
+    mode: document.querySelector('input[name="mode"]:checked').value,
+    intitle: $('intitle').value,
+    exclude: $('exclude').value,
+    ftype: $('ftype').value,
+    after: $('after').value,
+    before: $('before').value
+  };
+}
+function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function update() {
+  var o = opts();
+  var q = buildQuery(o);
+  var qe = $('q');
+  qe.innerHTML = esc(q).replace(/\b(site|intitle|filetype|after|before):/g, '<span class="op">$1:</span>').replace(/(^|\s)(-)(?=\S)/g, '$1<span class="op">$2</span>');
+  if (!q) qe.textContent = 'Type some search terms and pick at least one site.';
+  var ready = o.sites.length > 0 && parseTerms(o.terms).length > 0;
+  var go = $('go');
+  if (ready) {
+    go.href = 'https://www.google.com/search?q=' + encodeURIComponent(q);
+    go.setAttribute('aria-disabled', 'false'); go.removeAttribute('tabindex');
+  } else {
+    go.removeAttribute('href');
+    go.setAttribute('aria-disabled', 'true'); go.setAttribute('tabindex', '-1');
+  }
+  $('warn').hidden = wordCount(q) <= 32;
+}
+
+$('f').addEventListener('submit', function (e) { e.preventDefault(); });
+$('f').addEventListener('input', update);
+$('f').addEventListener('change', update);
+$('terms').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') { e.preventDefault(); var g = $('go'); if (g.getAttribute('aria-disabled') === 'false') g.click(); }
+});
+$('go').addEventListener('click', function (e) { if ($('go').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
+
+$('all').addEventListener('click', function () {
+  GROUPS.forEach(function (g) { if (g.id !== 'narrow') g.sites.forEach(function (s) { sel[s.id] = true; }); });
+  custom.forEach(function (c) { c.on = true; });
+  persist(); renderGroups(); update();
+});
+$('none').addEventListener('click', function () {
+  Object.keys(sel).forEach(function (k) { sel[k] = false; });
+  custom.forEach(function (c) { c.on = false; });
+  persist(); renderGroups(); update();
+});
+
+function addCustom() {
+  var raw = $('custom').value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+  var st = $('cstatus');
+  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(\/[^\s"]*)?$/.test(raw)) {
+    st.textContent = 'Enter a site address such as example.org or example.org/path.';
+    return;
+  }
+  if (custom.some(function (c) { return c.dom === raw; })) { st.textContent = 'That site is already in your list.'; return; }
+  custom.push({ dom: raw, on: true });
+  $('custom').value = ''; st.textContent = '';
+  persist(); renderGroups(); update();
+}
+$('addc').addEventListener('click', addCustom);
+$('custom').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } });
+
+$('copy').addEventListener('click', function () {
+  var q = buildQuery(opts());
+  var msg = $('copied');
+  function fallback() {
+    var r = document.createRange(); r.selectNodeContents($('q'));
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    msg.textContent = 'Query selected. Copy it with your keyboard.';
+  }
+  if (!q) return;
+  try {
+    navigator.clipboard.writeText(q).then(function () {
+      msg.textContent = 'Copied'; setTimeout(function () { msg.textContent = ''; }, 1800);
+    }, fallback);
+  } catch (e) { fallback(); }
+});
+
+renderGroups();
+update();
+</script>
+
+</body></html>
